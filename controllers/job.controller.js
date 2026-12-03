@@ -1,0 +1,259 @@
+const { ObjectId } = require("mongodb");
+const AppError = require("../utils/AppError");
+
+const createJob = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const jobCollection = db.collection("jobs");
+    const {
+      title,
+      description,
+      categoryId,
+      location,
+      jobType,
+      salary,
+      requirements,
+      responsibilities,
+      deadline,
+    } = req.body;
+    //validation category Id
+    if (!ObjectId.isValid(categoryId)) {
+      throw new AppError("Invalid category Id", 400);
+    }
+    //check category exists
+    const category = await db
+      .collection("categories")
+      .findOne({ _id: new ObjectId(categoryId) });
+    if (!category) {
+      throw new AppError("Category not found", 404);
+    }
+    const newJob = {
+      title,
+      description,
+      categoryId: new ObjectId(categoryId),
+      categoryName: category.name,
+      location,
+      jobType,
+      salary,
+      requirements,
+      responsibilities,
+      deadline: new Date(deadline),
+      employerId: new ObjectId(req.user.userId),
+      status: "active",
+    };
+    const result = await jobCollection.insertOne(newJob);
+    res.status(201).send({
+      success: true,
+      message: "job created successfully",
+      jobId: result.insertedId,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+const getAllJobs = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const jobCollection = db.collection("jobs");
+
+    const {
+      search,
+      categoryId,
+      location,
+      jobType,
+      minSalary,
+      maxSalary,
+      sortBy,
+    } = req.query;
+
+    const filter = {
+      status: "active",
+    };
+
+    // Search by title
+    if (search) {
+      filter.title = { $regex: search, $options: "i" };
+    }
+
+    // Filter by category
+    if (categoryId) {
+      if (!ObjectId.isValid(categoryId)) {
+        throw new AppError("Invalid category ID", 400);
+      }
+
+      filter.categoryId = new ObjectId(categoryId);
+    }
+
+    // Filter by location
+    if (location) {
+      filter.location = { $regex: location, $options: "i" };
+    }
+
+    // Filter by job type
+    if (jobType) {
+      filter.jobType = jobType;
+    }
+
+    // Filter by salary
+    if (minSalary || maxSalary) {
+      filter["salary.min"] = {};
+
+      if (minSalary) {
+        filter["salary.min"].$gte = Number(minSalary);
+      }
+
+      if (maxSalary) {
+        filter["salary.max"] = { $lte: Number(maxSalary) };
+      }
+    }
+
+    // Sorting
+    const sortOptions = {
+      newest: { _id: -1 },
+      oldest: { _id: 1 },
+      salaryLowToHigh: { "salary.min": 1 },
+      salaryHighToLow: { "salary.max": -1 },
+    };
+
+    const sort = sortOptions[sortBy] || sortOptions.newest;
+
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const totalJobs = await jobCollection.countDocuments(filter);
+    const totalPages = Math.ceil(totalJobs / limit);
+    const jobs = await jobCollection
+      .find(filter)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .toArray();
+    res.status(200).send({
+      success: true,
+      totalJobs,
+      currentPage: page,
+      totalPages,
+      hasPreviousPage: page > 1,
+      hasNextPage: page < totalPages,
+      jobs,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+const getSingleJob = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const jobCollection = db.collection("jobs");
+    const id = req.params.id;
+    if (!ObjectId.isValid(id)) {
+      throw new AppError("Invalid job id", 400);
+    }
+    const job = await jobCollection.findOne({
+      _id: new ObjectId(id),
+      status: "active",
+    });
+    if (!job) {
+      throw new AppError("job not found", 404);
+    }
+    res.status(200).send({
+      success: true,
+      job,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+const updateJob = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const jobCollection = db.collection("jobs");
+    const id = req.params.id;
+    if (!ObjectId.isValid(id)) {
+      throw new AppError("Invalid job id", 400);
+    }
+    //find job
+    const existingJob = await jobCollection.findOne({
+      _id: new ObjectId(id),
+    });
+    if (!existingJob) {
+      throw new AppError("job not found", 404);
+    }
+    if (existingJob.employerId.toString() !== req.user.userId) {
+      throw new AppError("you are not allowd to updated this job", 403);
+    }
+    const updateData = { ...req.body };
+
+    (delete updateData.employerId,
+      delete updateData.status,
+      delete updateData._id);
+
+    //handle category update
+    if (updateData.categoryId) {
+      if (!ObjectId.isValid(updateData.categoryId)) {
+        throw new AppError("Invalid category id ", 400);
+      }
+      const category = await db.collection("categories").findOne({
+        _id: new ObjectId(updateData.categoryId),
+      });
+      if (!category) {
+        throw new AppError("category not found", 404);
+      }
+      updateData.categoryId = new ObjectId(updateData.categoryId);
+      updateData.categoryName = category.name;
+    }
+
+    //handle deadline update
+    if (updateData.deadline) {
+      updateData.deadline = new Date(updateData.deadline);
+    }
+    const result = await jobCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: updateData },
+    );
+    if (result.matchedCount === 0) {
+      throw new AppError("job not Found", 404);
+    }
+    const updatedJob = await jobCollection.findOne({ _id: new ObjectId(id) });
+    res.status(200).send({
+      success: true,
+      message: "job updated successfully",
+      job: updatedJob,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+const deleteJob = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const jobCollection = db.collection("jobs");
+    const id = req.params.id;
+    //validate job Id
+    if (!ObjectId.isValid(id)) {
+      throw new AppError("Invalied job id", 400);
+    }
+    //find job
+    const existingJob = await jobCollection.findOne({
+      _id: new ObjectId(id),
+    });
+    if (!existingJob) {
+      throw new AppError("job not found", 404);
+    }
+    //check ownership
+    if (existingJob.employerId.toString() !== req.user.userId) {
+      throw new AppError("you are not allowed to delted this job", 403);
+    }
+    await jobCollection.deleteOne({
+      _id: new ObjectId(id),
+    });
+    res.status(200).send({
+      success: true,
+      message: "job deleted successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+module.exports = { createJob, getAllJobs, getSingleJob, updateJob, deleteJob };
