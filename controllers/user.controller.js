@@ -4,7 +4,7 @@ const getUserProfile =async(req,res,next)=>{
     try{
 const db= req.app.locals.db
 const userCollection = db.collection('user')
-const id = req.user.userId
+const id = req.user.id
 if(!ObjectId.isValid(id)){
     throw new AppError('Invalied user id',400)
 }
@@ -24,7 +24,7 @@ const updateUserProfile= async(req,res,next)=>{
     try{
 const db = req.app.locals.db
 const userCollection = db.collection("user")
-const id= req.user.userId
+const id= req.user.id
 if(!ObjectId.isValid(id)){
     throw new AppError("Invalid User Id",400)
 }

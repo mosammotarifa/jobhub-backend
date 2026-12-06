@@ -5,6 +5,7 @@ const {
   createCompany,
   updateCompany,
   deleteCompany,
+  getMyCompany,
 } = require("../controllers/compary.controller");
 const verifyRole = require("../middlewares/role.middleware");
 const verifyToken = require("../middlewares/auth.middleware");
@@ -16,7 +17,7 @@ const router = express.Router();
 
 // Get all companies
 router.get("/", getAllCompanies);
-
+router.get("/my-company", verifyToken, verifyRole("employer"), getMyCompany);
 // Get single company
 router.get("/:id", getSingleCompany);
 

@@ -8,7 +8,10 @@ const {
 
 const verifyToken = require("../middlewares/auth.middleware");
 const verifyRole = require("../middlewares/role.middleware");
-const validateCategory = require("../middlewares/category.validation");
+const {
+  validateCategory,
+  validateUpdateCategory,
+} = require("../middlewares/category.validation");
 
 const router = express.Router();
 
@@ -25,7 +28,7 @@ router.patch(
   "/:id",
   verifyToken,
   verifyRole("admin"),
-  validateCategory,
+  validateUpdateCategory,
   updateCategory,
 );
 router.delete("/:id", verifyToken, verifyRole("admin"), deleteCategory);

@@ -1,5 +1,6 @@
 const { ObjectId } = require("mongodb");
 const AppError = require("../utils/AppError");
+const parseObjectId = require("../utils/parseObjectId");
 
 const createApplication = async (req, res, next) => {
   try {
@@ -19,9 +20,10 @@ const createApplication = async (req, res, next) => {
     if (!existingJob) {
       throw new AppError("job not found or no longer active", 404);
     }
+    const applicantId = parseObjectId(req.user.id, "user ID");
     const existingApplication = await applicationCollection.findOne({
       jobId: new ObjectId(jobId),
-      applicantId: new ObjectId(req.user.userId),
+      applicantId,
     });
     if (existingApplication) {
       throw new AppError("you have already applied for this job", 409);
@@ -30,10 +32,11 @@ const createApplication = async (req, res, next) => {
     const applicationData = {
       jobId: new ObjectId(jobId),
       employerId: existingJob.employerId,
-      applicantId: new ObjectId(req.user.userId),
+      applicantId,
       resume,
       coverLetter,
-      status: 'pending'
+      status: "pending",
+        createdAt: new Date(),
     };
     const result = await applicationCollection.insertOne(applicationData);
     res.status(201).send({
@@ -45,93 +48,110 @@ const createApplication = async (req, res, next) => {
     next(error);
   }
 };
-const  getMyApplication=async(req,res,next)=>{
-  try{
-const db = req.app.locals.db
-const applicationCollection = db.collection("applications")
-const applications = await applicationCollection.find({applicantId:new ObjectId(req.user.userId),})
-.sort({_id:-1})
-.toArray()
-res.status(200).send({
-  success:true,
-  totalApplications:applications.length,
-  applications,
-})
-  }catch(error){
-    next (error)
+const getMyApplication = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const applicationCollection = db.collection("applications");
+
+    const applicantId = parseObjectId(req.user.id, "user ID");
+
+    const applications = await applicationCollection
+      .find({
+        applicantId,
+      })
+      .sort({ _id: -1 })
+      .toArray();
+
+    res.status(200).send({
+      success: true,
+      totalApplications: applications.length,
+      applications,
+    });
+  } catch (error) {
+    next(error);
   }
-}
-const getJobApplications =async (req,res,next)=>{
-  try{
-    const db =req.app.locals.db
-    const applicationCollection = db.collection("applications")
-    const  jobCollection = db.collection('jobs')
-    const jobId = req.params.jobId
+};
+const getJobApplications = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const applicationCollection = db.collection("applications");
+    const jobCollection = db.collection("jobs");
+    const jobId = req.params.jobId;
+    const employerId = parseObjectId(req.user.id, "user ID");
     //validate job Id
-    if(!ObjectId.isValid(jobId)){
-      throw new AppError("Invalid job Id",400)
+    if (!ObjectId.isValid(jobId)) {
+      throw new AppError("Invalid job Id", 400);
     }
-//check job owership
-const existingJob =await jobCollection.findOne({
-_id:new ObjectId(jobId),
-employerId:new ObjectId(req.user.userId)
-})
-if(!existingJob){
-  throw new AppError("job not found or you are not authorized",404)
-}
-//find applications for this job 
-const applications =await applicationCollection.find({
-  jobId:new ObjectId(jobId)
-
-})
-.sort({_id:-1})
-.toArray()
-res.status(200).send({
-  success:true,
-  totalApplications:applications.length,
-  applications
-})
-  }catch(error){
-    next (error)
+    //check job owership
+    const existingJob = await jobCollection.findOne({
+      _id: new ObjectId(jobId),
+      employerId,
+    });
+    if (!existingJob) {
+      throw new AppError("job not found or you are not authorized", 404);
+    }
+    //find applications for this job
+    const applications = await applicationCollection
+      .find({
+        jobId: new ObjectId(jobId),
+      })
+      .sort({ _id: -1 })
+      .toArray();
+    res.status(200).send({
+      success: true,
+      totalApplications: applications.length,
+      applications,
+    });
+  } catch (error) {
+    next(error);
   }
-}
-const updateApplicationStatus =async(req,res,next)=>{
-  try{
-const db = req.app.locals.db
-const applicationCollection= db.collection("applications")
-const jobCollection = db.collection('jobs')
-const applicationId = req.params.applicationId;
-const {status}= req.body
-//validate application Id
-if(!ObjectId.isValid(applicationId)){
-  throw new AppError("Invalid application Id",400)
-
-}
-//find application
-const existingApplication =await applicationCollection.findOne({
-  _id:new ObjectId(applicationId),
-})
-if(!existingApplication){
-  throw new AppError("Application not found",404)
-}
-//check job ownership
-const existingJob = await jobCollection.findOne({
-  _id:existingApplication.jobId,
-  employerId:new ObjectId(req.user.userId)
-})
-if(!existingJob){
-  throw new AppError("you are not authorized to update this application,",403)
-}
-//updateStatus
-await applicationCollection.updateOne(
-  {   _id:new ObjectId(applicationId),  },{$set:{status}}
-)
-res.status(200).send({
-  success:true,
-  message:"Application status updated successfully"
-})
-  }catch(error){
-    next(error)
+};
+const updateApplicationStatus = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const applicationCollection = db.collection("applications");
+    const jobCollection = db.collection("jobs");
+    const applicationId = req.params.applicationId;
+    const { status } = req.body;
+    const employerId = parseObjectId(req.user.id, "user ID");
+    //validate application Id
+    if (!ObjectId.isValid(applicationId)) {
+      throw new AppError("Invalid application Id", 400);
+    }
+    //find application
+    const existingApplication = await applicationCollection.findOne({
+      _id: new ObjectId(applicationId),
+    });
+    if (!existingApplication) {
+      throw new AppError("Application not found", 404);
+    }
+    //check job ownership
+    const existingJob = await jobCollection.findOne({
+      _id: existingApplication.jobId,
+      employerId,
+    });
+    if (!existingJob) {
+      throw new AppError(
+        "you are not authorized to update this application,",
+        403,
+      );
+    }
+    //updateStatus
+    await applicationCollection.updateOne(
+      { _id: new ObjectId(applicationId) },
+      { $set: { status } },
+    );
+    res.status(200).send({
+      success: true,
+      message: "Application status updated successfully",
+    });
+  } catch (error) {
+    next(error);
   }
-}
-module.exports = { createApplication,getMyApplication ,getJobApplications,updateApplicationStatus};
+};
+module.exports = {
+  createApplication,
+  getMyApplication,
+  getJobApplications,
+  updateApplicationStatus,
+};

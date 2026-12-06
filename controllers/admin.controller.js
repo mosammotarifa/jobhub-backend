@@ -51,10 +51,14 @@ const updateUserRole = async (req, res, next) => {
     const db = req.app.locals.db;
     const userCollection = db.collection("user");
     const id = req.params.id;
-    const { role } = req.body;
+    const { role } = req.body || {};
 
     if (!ObjectId.isValid(id)) {
       throw new AppError("Invalid user ID", 400);
+    }
+
+    if (id === req.user.id) {
+      throw new AppError("You cannot change your own role", 403);
     }
 
     const allowedRoles = ["jobseeker", "employer", "admin"];
@@ -94,7 +98,7 @@ const deleteUser = async (req, res, next) => {
       throw new AppError("Invalid user ID", 400);
     }
 
-    if (id === req.user.userId) {
+    if (id === req.user.id) {
       throw new AppError("You cannot delete your own account", 403);
     }
 

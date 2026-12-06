@@ -1,22 +1,45 @@
+
 const AppError = require("../utils/AppError");
-const jwt = require("jsonwebtoken");
-const verifyToken =  (req, res, next) => {
+
+const verifyToken = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw new AppError("Access denied.No token Provided", 401);
+    const cookie = req.headers.cookie;
+
+    if (!cookie) {
+      throw new AppError("Access denied. No session provided.", 401);
     }
-    const token = authHeader.split(" ")[1];
-    //verifiy token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    //attact user information
-    req.user = decoded;
-    next()
+
+    const response = await fetch(
+      `${process.env.FRONTEND_URL}/api/auth/get-session`,
+      {
+        method: "GET",
+        headers: {
+          cookie,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      throw new AppError("Unable to verify session.", 401);
+    }
+
+    const sessionData = await response.json();
+
+    if (!sessionData?.user || !sessionData?.session) {
+      throw new AppError("Invalid or expired session.", 401);
+    }
+
+    req.user = sessionData.user;
+    req.session = sessionData.session;
+
+    next();
   } catch (error) {
     if (error instanceof AppError) {
       return next(error);
     }
-    next(new AppError("invalid or expired token", 401));
+
+    next(new AppError("Authentication failed.", 401));
   }
 };
+
 module.exports = verifyToken;

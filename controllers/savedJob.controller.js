@@ -1,12 +1,14 @@
 const { ObjectId } = require("mongodb");
 const AppError = require("../utils/AppError");
+const parseObjectId = require("../utils/parseObjectId");
 
 const saveJob = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const savedCollection = db.collection("savedJobs");
     const jobCollection = db.collection("jobs");
-    const { jobId } = req.body;
+    const userObjectId = parseObjectId(req.user.id, "user id");
+    const { jobId } = req.body || {};
     //validate job Id
     if (!ObjectId.isValid(jobId)) {
       throw new AppError(" Invalid job id", 400);
@@ -22,14 +24,14 @@ const saveJob = async (req, res, next) => {
     //check whther job is alreadyt saved
     const existingSavedJob = await savedCollection.findOne({
       jobId: new ObjectId(jobId),
-      userId: new ObjectId(req.user.userId),
+      userId: userObjectId,
     });
     if (existingSavedJob) {
       throw new AppError("you have already saved this job", 409);
     }
     const savedJobData = {
       jobId: new ObjectId(jobId),
-      userId: new ObjectId(req.user.userId),
+      userId: userObjectId,
       savedAt: new Date(),
     };
     const result = await savedCollection.insertOne(savedJobData);
@@ -47,8 +49,9 @@ const getSavedJobs = async (req, res, next) => {
     const db = req.app.locals.db;
     const savedCollection = db.collection("savedJobs");
     const jobCollection = db.collection("jobs");
+    const userObjectId = parseObjectId(req.user.id, "user id");
     const savedJobs = await savedCollection
-      .find({ userId: new ObjectId(req.user.userId) })
+      .find({ userId: userObjectId })
       .sort({ _id: -1 })
       .toArray();
     const jobs = await Promise.all(
@@ -69,6 +72,7 @@ const deletedSavedJob = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const savedCollection = db.collection("savedJobs");
+    const userObjectId = parseObjectId(req.user.id, "user id");
     const jobId = req.params.jobId;
     //validate job Id
     if (!ObjectId.isValid(jobId)) {
@@ -77,7 +81,7 @@ const deletedSavedJob = async (req, res, next) => {
     //find saved job
     const existingSavedJob = await savedCollection.findOne({
       jobId: new ObjectId(jobId),
-      userId: new ObjectId(req.user.userId),
+      userId: userObjectId,
     });
     if (!existingSavedJob) {
       throw new AppError("Saved job not found", 404);

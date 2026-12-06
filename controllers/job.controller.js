@@ -1,5 +1,8 @@
 const { ObjectId } = require("mongodb");
 const AppError = require("../utils/AppError");
+const parseObjectId = require("../utils/parseObjectId");
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const createJob = async (req, res, next) => {
   try {
@@ -16,6 +19,7 @@ const createJob = async (req, res, next) => {
       responsibilities,
       deadline,
     } = req.body;
+    const employerId = parseObjectId(req.user.id, "user ID");
     //validation category Id
     if (!ObjectId.isValid(categoryId)) {
       throw new AppError("Invalid category Id", 400);
@@ -38,7 +42,7 @@ const createJob = async (req, res, next) => {
       requirements,
       responsibilities,
       deadline: new Date(deadline),
-      employerId: new ObjectId(req.user.userId),
+      employerId,
       status: "active",
     };
     const result = await jobCollection.insertOne(newJob);
@@ -72,7 +76,7 @@ const getAllJobs = async (req, res, next) => {
 
     // Search by title
     if (search) {
-      filter.title = { $regex: search, $options: "i" };
+      filter.title = { $regex: escapeRegex(String(search)), $options: "i" };
     }
 
     // Filter by category
@@ -86,7 +90,7 @@ const getAllJobs = async (req, res, next) => {
 
     // Filter by location
     if (location) {
-      filter.location = { $regex: location, $options: "i" };
+      filter.location = { $regex: escapeRegex(String(location)), $options: "i" };
     }
 
     // Filter by job type
@@ -95,16 +99,20 @@ const getAllJobs = async (req, res, next) => {
     }
 
     // Filter by salary
-    if (minSalary || maxSalary) {
-      filter["salary.min"] = {};
-
-      if (minSalary) {
-        filter["salary.min"].$gte = Number(minSalary);
+    if (minSalary !== undefined && minSalary !== "") {
+      const parsedMin = Number(minSalary);
+      if (Number.isNaN(parsedMin) || parsedMin < 0) {
+        throw new AppError("Invalid minSalary value", 400);
       }
+      filter["salary.min"] = { $gte: parsedMin };
+    }
 
-      if (maxSalary) {
-        filter["salary.max"] = { $lte: Number(maxSalary) };
+    if (maxSalary !== undefined && maxSalary !== "") {
+      const parsedMax = Number(maxSalary);
+      if (Number.isNaN(parsedMax) || parsedMax < 0) {
+        throw new AppError("Invalid maxSalary value", 400);
       }
+      filter["salary.max"] = { $lte: parsedMax };
     }
 
     // Sorting
@@ -170,6 +178,7 @@ const updateJob = async (req, res, next) => {
     const db = req.app.locals.db;
     const jobCollection = db.collection("jobs");
     const id = req.params.id;
+    const userId = parseObjectId(req.user.id, "user ID");
     if (!ObjectId.isValid(id)) {
       throw new AppError("Invalid job id", 400);
     }
@@ -180,7 +189,7 @@ const updateJob = async (req, res, next) => {
     if (!existingJob) {
       throw new AppError("job not found", 404);
     }
-    if (existingJob.employerId.toString() !== req.user.userId) {
+    if (existingJob.employerId.toString() !== userId.toString()) {
       throw new AppError("you are not allowd to updated this job", 403);
     }
     const updateData = { ...req.body };
@@ -230,6 +239,7 @@ const deleteJob = async (req, res, next) => {
     const db = req.app.locals.db;
     const jobCollection = db.collection("jobs");
     const id = req.params.id;
+    const userId = parseObjectId(req.user.id, "user ID");
     //validate job Id
     if (!ObjectId.isValid(id)) {
       throw new AppError("Invalied job id", 400);
@@ -242,7 +252,7 @@ const deleteJob = async (req, res, next) => {
       throw new AppError("job not found", 404);
     }
     //check ownership
-    if (existingJob.employerId.toString() !== req.user.userId) {
+    if (existingJob.employerId.toString() !== userId.toString()) {
       throw new AppError("you are not allowed to delted this job", 403);
     }
     await jobCollection.deleteOne({
@@ -257,3 +267,4 @@ const deleteJob = async (req, res, next) => {
   }
 };
 module.exports = { createJob, getAllJobs, getSingleJob, updateJob, deleteJob };
+

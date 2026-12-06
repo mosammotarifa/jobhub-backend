@@ -1,9 +1,9 @@
-const { ObjectId } = require("mongodb");
+const parseObjectId = require("../utils/parseObjectId");
 const getJobseekerDashboard = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
 
-    const userId = new ObjectId(req.user.userId);
+    const userId = parseObjectId(req.user.id, "user ID");
 
     const applicationCollection = db.collection("applications");
     const savedJobCollection = db.collection("savedJobs");
@@ -47,7 +47,7 @@ const getJobseekerDashboard = async (req, res, next) => {
 const getEmployerDashboard = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
-    const employerId = new ObjectId(req.user.userId);
+    const employerId = parseObjectId(req.user.id, "user ID");
 
     const jobCollection = db.collection("jobs");
     const applicationCollection = db.collection("applications");

@@ -1,14 +1,17 @@
 const { ObjectId } = require("mongodb");
 const AppError = require("../utils/AppError");
+const parseObjectId = require("../utils/parseObjectId");
 
 const createCompany = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const companyCollection = db.collection("companies");
 
+    const employerId = parseObjectId(req.user.id, "user ID");
+
     // Check whether employer already has a company
     const existingCompany = await companyCollection.findOne({
-      employerId: new ObjectId(req.user.userId),
+      employerId,
     });
 
     if (existingCompany) {
@@ -16,7 +19,7 @@ const createCompany = async (req, res, next) => {
     }
 
     const companyData = {
-      employerId: new ObjectId(req.user.userId),
+      employerId,
       name: req.body.name,
       description: req.body.description,
       industry: req.body.industry,
@@ -88,6 +91,7 @@ const updateCompany = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const companyCollection = db.collection("companies");
+    const employerId = parseObjectId(req.user.id, "user ID");
     const id = req.params.id;
 
     if (!ObjectId.isValid(id)) {
@@ -102,7 +106,7 @@ const updateCompany = async (req, res, next) => {
       throw new AppError("Company not found", 404);
     }
 
-    if (existingCompany.employerId.toString() !== req.user.userId) {
+    if (existingCompany.employerId.toString() !== employerId.toString()) {
       throw new AppError("You are not allowed to update this company", 403);
     }
 
@@ -129,6 +133,7 @@ const deleteCompany = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const companyCollection = db.collection("companies");
+    const employerId = parseObjectId(req.user.id, "user ID");
     const id = req.params.id;
 
     if (!ObjectId.isValid(id)) {
@@ -143,7 +148,7 @@ const deleteCompany = async (req, res, next) => {
       throw new AppError("Company not found", 404);
     }
 
-    if (existingCompany.employerId.toString() !== req.user.userId) {
+    if (existingCompany.employerId.toString() !== employerId.toString()) {
       throw new AppError("You are not allowed to delete this company", 403);
     }
 
@@ -160,10 +165,35 @@ const deleteCompany = async (req, res, next) => {
   }
 };
 
+const getMyCompany = async (req, res, next) => {
+  try {
+    const db = req.app.locals.db;
+    const companyCollection = db.collection("companies");
+
+    const employerId = parseObjectId(req.user.id, "user ID");
+
+    const company = await companyCollection.findOne({
+      employerId,
+    });
+
+    if (!company) {
+      throw new AppError("Company profile not found", 404);
+    }
+
+    res.status(200).send({
+      success: true,
+      company,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createCompany,
   getAllCompanies,
   getSingleCompany,
+  getMyCompany,
   updateCompany,
   deleteCompany,
 };

@@ -1,21 +1,34 @@
 const { z } = require("zod");
 const AppError = require("../utils/AppError");
 
-const validateCategory = (req, res, next) => {
-  const schema = z.object({
-    name: z.string().min(1, "Category name is required"),
-    slug: z.string().min(1, "Category slug is required"),
-  });
+const createCategorySchema = z.object({
+  name: z.string().trim().min(1, "Category name is required"),
+  slug: z.string().trim().min(1, "Category slug is required"),
+});
 
-  const result = schema.safeParse(req.body);
+const updateCategorySchema = createCategorySchema.partial();
 
-  if (!result.success) {
-    return next(
-      new AppError(result.error.issues[0].message, 400)
-    );
-  }
+const validateWithSchema = (schema, requireNonEmpty = false) => {
+  return (req, res, next) => {
+    const result = schema.safeParse(req.body);
 
-  next();
+    if (!result.success) {
+      return next(new AppError(result.error.issues[0].message, 400));
+    }
+
+    if (requireNonEmpty && Object.keys(result.data).length === 0) {
+      return next(new AppError("At least one field is required", 400));
+    }
+
+    req.body = result.data;
+    next();
+  };
 };
 
-module.exports = validateCategory;
+const validateCategory = validateWithSchema(createCategorySchema);
+const validateUpdateCategory = validateWithSchema(updateCategorySchema, true);
+
+module.exports = {
+  validateCategory,
+  validateUpdateCategory,
+};

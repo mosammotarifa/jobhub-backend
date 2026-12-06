@@ -9,9 +9,6 @@ const getCategories = async (req, res, next) => {
       .find({})
       .sort({ name: 1 })
       .toArray();
-    if (categories.length === 0) {
-      throw new AppError("No categories found", 404);
-    }
     res.status(200).send({
       success: true,
       totalCategories: categories.length,
