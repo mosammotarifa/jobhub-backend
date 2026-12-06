@@ -21,6 +21,17 @@ router.post(
   validateCreateJob,
   createJob,
 );
-router.patch('/:id',verifyToken,verifyRole('employer'),validateUpdateJob,updateJob)
-router .delete("/:id",verifyToken,verifyRole('employer'),deleteJob)
+router.patch(
+  "/:id",
+  verifyToken,
+  verifyRole("employer", "admin"),
+  validateUpdateJob,
+  updateJob,
+);
+router.delete(
+  "/:id",
+  verifyToken,
+  verifyRole("employer", "admin"),
+  deleteJob,
+);
 module.exports = router;

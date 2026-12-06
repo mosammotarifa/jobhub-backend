@@ -91,7 +91,8 @@ const updateCompany = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const companyCollection = db.collection("companies");
-    const employerId = parseObjectId(req.user.id, "user ID");
+    const isAdmin = req.user.role === "admin";
+    const employerId = isAdmin ? null : parseObjectId(req.user.id, "user ID");
     const id = req.params.id;
 
     if (!ObjectId.isValid(id)) {
@@ -106,7 +107,10 @@ const updateCompany = async (req, res, next) => {
       throw new AppError("Company not found", 404);
     }
 
-    if (existingCompany.employerId.toString() !== employerId.toString()) {
+    if (
+      !isAdmin &&
+      existingCompany.employerId.toString() !== employerId.toString()
+    ) {
       throw new AppError("You are not allowed to update this company", 403);
     }
 
@@ -133,7 +137,8 @@ const deleteCompany = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const companyCollection = db.collection("companies");
-    const employerId = parseObjectId(req.user.id, "user ID");
+    const isAdmin = req.user.role === "admin";
+    const employerId = isAdmin ? null : parseObjectId(req.user.id, "user ID");
     const id = req.params.id;
 
     if (!ObjectId.isValid(id)) {
@@ -148,7 +153,10 @@ const deleteCompany = async (req, res, next) => {
       throw new AppError("Company not found", 404);
     }
 
-    if (existingCompany.employerId.toString() !== employerId.toString()) {
+    if (
+      !isAdmin &&
+      existingCompany.employerId.toString() !== employerId.toString()
+    ) {
       throw new AppError("You are not allowed to delete this company", 403);
     }
 

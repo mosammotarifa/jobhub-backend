@@ -178,7 +178,8 @@ const updateJob = async (req, res, next) => {
     const db = req.app.locals.db;
     const jobCollection = db.collection("jobs");
     const id = req.params.id;
-    const userId = parseObjectId(req.user.id, "user ID");
+    const isAdmin = req.user.role === "admin";
+    const userId = isAdmin ? null : parseObjectId(req.user.id, "user ID");
     if (!ObjectId.isValid(id)) {
       throw new AppError("Invalid job id", 400);
     }
@@ -189,7 +190,7 @@ const updateJob = async (req, res, next) => {
     if (!existingJob) {
       throw new AppError("job not found", 404);
     }
-    if (existingJob.employerId.toString() !== userId.toString()) {
+    if (!isAdmin && existingJob.employerId.toString() !== userId.toString()) {
       throw new AppError("you are not allowd to updated this job", 403);
     }
     const updateData = { ...req.body };
@@ -239,7 +240,8 @@ const deleteJob = async (req, res, next) => {
     const db = req.app.locals.db;
     const jobCollection = db.collection("jobs");
     const id = req.params.id;
-    const userId = parseObjectId(req.user.id, "user ID");
+    const isAdmin = req.user.role === "admin";
+    const userId = isAdmin ? null : parseObjectId(req.user.id, "user ID");
     //validate job Id
     if (!ObjectId.isValid(id)) {
       throw new AppError("Invalied job id", 400);
@@ -252,7 +254,7 @@ const deleteJob = async (req, res, next) => {
       throw new AppError("job not found", 404);
     }
     //check ownership
-    if (existingJob.employerId.toString() !== userId.toString()) {
+    if (!isAdmin && existingJob.employerId.toString() !== userId.toString()) {
       throw new AppError("you are not allowed to delted this job", 403);
     }
     await jobCollection.deleteOne({

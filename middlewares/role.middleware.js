@@ -8,7 +8,12 @@ const verifyRole = (...allowedRoles) => {
         throw new AppError("Authentication required", 401);
       }
 
-      if (!allowedRoles.includes(req.user.role)) {
+      const userRole =
+        typeof req.user.role === "string"
+          ? req.user.role.trim().toLowerCase()
+          : "";
+
+      if (!allowedRoles.includes(userRole)) {
         throw new AppError("Access denied. Insufficient permissions", 403);
       }
 

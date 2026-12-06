@@ -34,12 +34,17 @@ router.post(
 router.patch(
   "/:id",
   verifyToken,
-  verifyRole("employer"),
+  verifyRole("employer", "admin"),
   validateUpdateCompany,
   updateCompany,
 );
 
 // Delete company
-router.delete("/:id", verifyToken, verifyRole("employer"), deleteCompany);
+router.delete(
+  "/:id",
+  verifyToken,
+  verifyRole("employer", "admin"),
+  deleteCompany,
+);
 
 module.exports = router;
