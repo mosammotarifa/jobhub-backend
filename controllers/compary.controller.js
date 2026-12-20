@@ -26,6 +26,7 @@ const createCompany = async (req, res, next) => {
       website: req.body.website,
       location: req.body.location,
       logo: req.body.logo,
+      ...(req.body.coverImage ? { coverImage: req.body.coverImage } : {}),
     };
 
     const result = await companyCollection.insertOne(companyData);

@@ -8,6 +8,13 @@ const createCompanyRequest = z.object({
   website: z.string().url("Please provide a valid website URL"),
   location: z.string().trim().min(2, "Location is required"),
   logo: z.string().url("Please provide a valid logo URL"),
+  coverImage: z
+    .union([
+      z.string().trim().url("Please provide a valid cover image URL"),
+      z.literal(""),
+      z.null(),
+    ])
+    .optional(),
 });
 
 const updateCompanyRequest = createCompanyRequest.partial();
