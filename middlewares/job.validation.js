@@ -50,6 +50,7 @@ const updateJobRequest = z.object({
   requirements: z.array(z.string().trim().min(1)).optional(),
   responsibilities: z.array(z.string().trim().min(1)).optional(),
   deadline: z.string().datetime().optional(),
+  status: z.enum(["active", "closed", "inactive", "paused", "draft"]).optional(),
 });
 const validateUpdateJob = (req, res, next) => {
   const result = updateJobRequest.safeParse(req.body);
@@ -63,11 +64,11 @@ const validateUpdateJob = (req, res, next) => {
       })),
     });
   }
-  if(Object.keys(result.data).length === 0){
-    return res.status(400).send(({
-      success:false,
-      message:"placse provide at least one field to update"
-    }))
+  if (Object.keys(result.data).length === 0) {
+    return res.status(400).send({
+      success: false,
+      message: "Please provide at least one field to update",
+    });
   }
   req.body = result.data;
   next();

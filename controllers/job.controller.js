@@ -195,9 +195,8 @@ const updateJob = async (req, res, next) => {
     }
     const updateData = { ...req.body };
 
-    (delete updateData.employerId,
-      delete updateData.status,
-      delete updateData._id);
+    delete updateData.employerId;
+    delete updateData._id;
 
     //handle category update
     if (updateData.categoryId) {
