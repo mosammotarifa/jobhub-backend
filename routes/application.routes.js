@@ -29,7 +29,7 @@ router.get(
 router.get(
   "/job/:jobId",
   verifyToken,
-  verifyRole("employer"),
+  verifyRole("employer", "admin"),
   getJobApplications,
 );
 router.patch(

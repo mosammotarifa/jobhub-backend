@@ -18,12 +18,22 @@ const getCategories = async (req, res, next) => {
     next(error);
   }
 };
+const generateSlug = (value) => {
+  const cleaned = value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || value.toLowerCase().trim().replace(/\s+/g, "-");
+};
+
 const createCategory = async (req, res, next) => {
   try {
     const db = req.app.locals.db;
     const categoryCollection = db.collection("categories");
 
-    const { name, slug } = req.body;
+    const { name } = req.body;
+    const slug = req.body.slug ? generateSlug(req.body.slug) : generateSlug(name);
 
     const existingCategory = await categoryCollection.findOne({
       $or: [{ name }, { slug }],

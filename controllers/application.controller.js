@@ -77,16 +77,17 @@ const getJobApplications = async (req, res, next) => {
     const applicationCollection = db.collection("applications");
     const jobCollection = db.collection("jobs");
     const jobId = req.params.jobId;
-    const employerId = parseObjectId(req.user.id, "user ID");
+    const isAdmin = req.user.role === "admin";
+    const employerId = isAdmin ? null : parseObjectId(req.user.id, "user ID");
     //validate job Id
     if (!ObjectId.isValid(jobId)) {
       throw new AppError("Invalid job Id", 400);
     }
     //check job owership
-    const existingJob = await jobCollection.findOne({
-      _id: new ObjectId(jobId),
-      employerId,
-    });
+    const jobQuery = isAdmin
+      ? { _id: new ObjectId(jobId) }
+      : { _id: new ObjectId(jobId), employerId };
+    const existingJob = await jobCollection.findOne(jobQuery);
     if (!existingJob) {
       throw new AppError("job not found or you are not authorized", 404);
     }
